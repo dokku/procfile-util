@@ -12,6 +12,8 @@ procfile-util export --format <format> --location <dir> [flags]
 
 `--location` is required. Without it the command exits `1` with `no output location specified`.
 
+Each generated file is reported with a `writing: <path>` line. Pass `--quiet` to hide these lines.
+
 ## Required flags
 
 | Flag | Default | Description |

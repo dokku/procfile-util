@@ -97,7 +97,7 @@ procfile-util show --process-type web --default-port 3000
 
 ## Global flags
 
-Every subcommand accepts the same four global flags. They are not repeated in each task page below:
+Every subcommand accepts the same global flags. They are not repeated in each task page below:
 
 | Flag | Default | Purpose |
 | ---- | ------- | ------- |
@@ -105,6 +105,11 @@ Every subcommand accepts the same four global flags. They are not repeated in ea
 | `-D, --delimiter` | `:` | Character that separates a process type from its command. Change only when reading a non-standard format. |
 | `-d, --default-port` | `5000` | Value substituted for `$PORT` during variable expansion. |
 | `-S, --strict` | `false` | Apply DNS-label rules to process-type names. See [Procfile format](procfile-format.md#strict-mode). |
+| `-q, --quiet` | `false` | Only print essential output. Hides the `writing:` progress lines of `export`. |
+| `--no-color` | `false` | Disable colored output. `NO_COLOR` or `PROCFILE_UTIL_NO_COLOR` may also be set. |
+| `--no-input` | `false` | Never prompt for input. |
+| `--no-pager` | `false` | Do not page long output. |
+| `--debug` | `false` | Print debugging output. `DEBUG` or `PROCFILE_UTIL_DEBUG` may also be set. It has no short form, since `-d` is `--default-port`. |
 
 ## What to read next
 

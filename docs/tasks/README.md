@@ -18,3 +18,8 @@ One reference page per `procfile-util` subcommand. Every command also accepts th
 ## Format conversion
 
 - [`export`](export.md) - render a Procfile as systemd, launchd, runit, sysv, or upstart unit files.
+
+## Built-in
+
+- `examples` - show the examples for every command.
+- `completion` - print or install the shell completion script.
