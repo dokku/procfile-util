@@ -1,8 +1,8 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/josegonzalez/cli-skeleton/command"
@@ -27,10 +27,12 @@ func (c *CheckCommand) Help() string {
 	return command.CommandHelp(c)
 }
 
-func (c *CheckCommand) Examples() map[string]string {
-	appName := os.Getenv("CLI_APP_NAME")
-	return map[string]string{
-		"Check if the procfile is valid": fmt.Sprintf("%s %s", appName, c.Name()),
+func (c *CheckCommand) Examples() []command.Example {
+	return []command.Example{
+		{
+			Description: "Check if the procfile is valid",
+			Command:     fmt.Sprintf("%s %s", c.AppName(), c.Name()),
+		},
 	}
 }
 
@@ -43,12 +45,8 @@ func (c *CheckCommand) AutocompleteArgs() complete.Predictor {
 	return complete.PredictNothing
 }
 
-func (c *CheckCommand) ParsedArguments(args []string) (map[string]command.Argument, error) {
-	return command.ParseArguments(args, c.Arguments())
-}
-
 func (c *CheckCommand) FlagSet() *flag.FlagSet {
-	f := c.Meta.FlagSet(c.Name(), command.FlagSetClient)
+	f := clientFlagSet(&c.Meta, c.Name())
 	c.GlobalFlags(f)
 	return f
 }
@@ -62,30 +60,19 @@ func (c *CheckCommand) AutocompleteFlags() complete.Flags {
 }
 
 func (c *CheckCommand) Run(args []string) int {
-	flags := c.FlagSet()
-	flags.Usage = func() { c.Ui.Output(c.Help()) }
-	if err := flags.Parse(args); err != nil {
-		c.Ui.Error(err.Error())
-		c.Ui.Error(command.CommandErrorText(c))
-		return 1
-	}
+	return command.Execute(c, args, func(map[string]command.Argument) error {
+		return c.execute()
+	})
+}
 
-	_, err := c.ParsedArguments(flags.Args())
-	if err != nil {
-		c.Ui.Error(err.Error())
-		c.Ui.Error(command.CommandErrorText(c))
-		return 1
-	}
-
+func (c *CheckCommand) execute() error {
 	entries, err := parseProcfile(c.procfile, c.delimiter, c.strict)
 	if err != nil {
-		c.Ui.Error(err.Error())
-		return 1
+		return err
 	}
 
 	if len(entries) == 0 {
-		c.Ui.Error("No processes defined")
-		return 1
+		return errors.New("No processes defined")
 	}
 
 	names := []string{}
@@ -96,5 +83,5 @@ func (c *CheckCommand) Run(args []string) int {
 	processNames := strings.Join(names[:], ", ")
 	c.Ui.Output(fmt.Sprintf("valid procfile detected %v", processNames))
 
-	return 0
+	return nil
 }

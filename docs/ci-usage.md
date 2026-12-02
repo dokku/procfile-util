@@ -1,6 +1,6 @@
 # CI usage
 
-`procfile-util` exits non-zero on every error condition, which makes it a good fit for CI pipelines. Three patterns cover almost everything you might want.
+`procfile-util` exits non-zero on every error condition, which makes it a good fit for CI pipelines. Invalid flags or arguments exit `2`. Three patterns cover almost everything you might want.
 
 ## Lint the Procfile on every pull request
 

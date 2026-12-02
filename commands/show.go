@@ -1,8 +1,8 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
-	"os"
 	"procfile-util/procfile"
 
 	"github.com/josegonzalez/cli-skeleton/command"
@@ -31,10 +31,12 @@ func (c *ShowCommand) Help() string {
 	return command.CommandHelp(c)
 }
 
-func (c *ShowCommand) Examples() map[string]string {
-	appName := os.Getenv("CLI_APP_NAME")
-	return map[string]string{
-		"Command": fmt.Sprintf("%s %s", appName, c.Name()),
+func (c *ShowCommand) Examples() []command.Example {
+	return []command.Example{
+		{
+			Description: "Command",
+			Command:     fmt.Sprintf("%s %s", c.AppName(), c.Name()),
+		},
 	}
 }
 
@@ -47,12 +49,8 @@ func (c *ShowCommand) AutocompleteArgs() complete.Predictor {
 	return complete.PredictNothing
 }
 
-func (c *ShowCommand) ParsedArguments(args []string) (map[string]command.Argument, error) {
-	return command.ParseArguments(args, c.Arguments())
-}
-
 func (c *ShowCommand) FlagSet() *flag.FlagSet {
-	f := c.Meta.FlagSet(c.Name(), command.FlagSetClient)
+	f := clientFlagSet(&c.Meta, c.Name())
 	f.BoolVarP(&c.allowGetenv, "allow-getenv", "a", false, "allow the use of the existing env when expanding commands")
 	f.StringVarP(&c.envPath, "env-file", "e", "", "path to a dotenv file")
 	// required?
@@ -75,30 +73,19 @@ func (c *ShowCommand) AutocompleteFlags() complete.Flags {
 }
 
 func (c *ShowCommand) Run(args []string) int {
-	flags := c.FlagSet()
-	flags.Usage = func() { c.Ui.Output(c.Help()) }
-	if err := flags.Parse(args); err != nil {
-		c.Ui.Error(err.Error())
-		c.Ui.Error(command.CommandErrorText(c))
-		return 1
-	}
+	return command.Execute(c, args, func(map[string]command.Argument) error {
+		return c.execute()
+	})
+}
 
-	_, err := c.ParsedArguments(flags.Args())
-	if err != nil {
-		c.Ui.Error(err.Error())
-		c.Ui.Error(command.CommandErrorText(c))
-		return 1
-	}
-
+func (c *ShowCommand) execute() error {
 	entries, err := parseProcfile(c.procfile, c.delimiter, c.strict)
 	if err != nil {
-		c.Ui.Error(err.Error())
-		return 1
+		return err
 	}
 
 	if len(entries) == 0 {
-		c.Ui.Error("No processes defined")
-		return 1
+		return errors.New("No processes defined")
 	}
 
 	var foundEntry procfile.ProcfileEntry
@@ -110,17 +97,15 @@ func (c *ShowCommand) Run(args []string) int {
 	}
 
 	if foundEntry == (procfile.ProcfileEntry{}) {
-		c.Ui.Error("No matching process entry found")
-		return 1
+		return errors.New("No matching process entry found")
 	}
 
 	command, err := expandEnv(foundEntry, c.envPath, c.allowGetenv, c.defaultPort)
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error processing command: %s", err))
-		return 1
+		return fmt.Errorf("Error processing command: %s", err)
 	}
 
 	c.Ui.Output(command)
 
-	return 0
+	return nil
 }

@@ -1,9 +1,9 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
 	"io/ioutil"
-	"os"
 	"os/user"
 	"procfile-util/export"
 	"procfile-util/procfile"
@@ -58,10 +58,12 @@ func (c *ExportCommand) Help() string {
 	return command.CommandHelp(c)
 }
 
-func (c *ExportCommand) Examples() map[string]string {
-	appName := os.Getenv("CLI_APP_NAME")
-	return map[string]string{
-		"Command": fmt.Sprintf("%s %s", appName, c.Name()),
+func (c *ExportCommand) Examples() []command.Example {
+	return []command.Example{
+		{
+			Description: "Command",
+			Command:     fmt.Sprintf("%s %s", c.AppName(), c.Name()),
+		},
 	}
 }
 
@@ -74,12 +76,8 @@ func (c *ExportCommand) AutocompleteArgs() complete.Predictor {
 	return complete.PredictNothing
 }
 
-func (c *ExportCommand) ParsedArguments(args []string) (map[string]command.Argument, error) {
-	return command.ParseArguments(args, c.Arguments())
-}
-
 func (c *ExportCommand) FlagSet() *flag.FlagSet {
-	f := c.Meta.FlagSet(c.Name(), command.FlagSetClient)
+	f := clientFlagSet(&c.Meta, c.Name())
 	f.StringVar(&c.app, "app", "app", "name of app")
 	f.StringVar(&c.description, "description", "", "process description")
 	f.StringVarP(&c.envPath, "env-file", "e", "", "path to a dotenv file")
@@ -143,39 +141,26 @@ func (c *ExportCommand) AutocompleteFlags() complete.Flags {
 }
 
 func (c *ExportCommand) Run(args []string) int {
-	flags := c.FlagSet()
-	flags.Usage = func() { c.Ui.Output(c.Help()) }
-	if err := flags.Parse(args); err != nil {
-		c.Ui.Error(err.Error())
-		c.Ui.Error(command.CommandErrorText(c))
-		return 1
-	}
+	return command.Execute(c, args, func(map[string]command.Argument) error {
+		return c.execute()
+	})
+}
 
-	_, err := c.ParsedArguments(flags.Args())
-	if err != nil {
-		c.Ui.Error(err.Error())
-		c.Ui.Error(command.CommandErrorText(c))
-		return 1
-	}
-
+func (c *ExportCommand) execute() error {
 	entries, err := parseProcfile(c.procfile, c.delimiter, c.strict)
 	if err != nil {
-		c.Ui.Error(err.Error())
-		return 1
+		return err
 	}
 
 	if len(entries) == 0 {
-		c.Ui.Error("No processes defined")
-		return 1
+		return errors.New("No processes defined")
 	}
 
 	if c.format == "" {
-		fmt.Fprintf(os.Stderr, "no format specified\n")
-		return 1
+		return errors.New("no format specified")
 	}
 	if c.location == "" {
-		fmt.Fprintf(os.Stderr, "no output location specified\n")
-		return 1
+		return errors.New("no output location specified")
 	}
 
 	formats := map[string]export.ExportFunc{
@@ -188,14 +173,12 @@ func (c *ExportCommand) Run(args []string) int {
 	}
 
 	if _, ok := formats[c.format]; !ok {
-		c.Ui.Error(fmt.Sprintf("Invalid format type: %s", c.format))
-		return 1
+		return fmt.Errorf("Invalid format type: %s", c.format)
 	}
 
 	formations, err := procfile.ParseFormation(c.formation)
 	if err != nil {
-		c.Ui.Error(err.Error())
-		return 1
+		return err
 	}
 
 	if c.user == "" {
@@ -208,8 +191,7 @@ func (c *ExportCommand) Run(args []string) int {
 
 	u, err := user.Current()
 	if err != nil {
-		c.Ui.Error(err.Error())
-		return 1
+		return err
 	}
 
 	if c.home == "" {
@@ -220,15 +202,13 @@ func (c *ExportCommand) Run(args []string) int {
 	if c.envPath != "" {
 		b, err := ioutil.ReadFile(c.envPath)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "error reading env file: %s\n", err)
-			return 1
+			return fmt.Errorf("error reading env file: %s", err)
 		}
 
 		content := string(b)
 		env, err = godotenv.Unmarshal(content)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "error parsing env file: %s\n", err)
-			return 1
+			return fmt.Errorf("error parsing env file: %s", err)
 		}
 	}
 
@@ -255,14 +235,15 @@ func (c *ExportCommand) Run(args []string) int {
 	vars["timeout"] = strconv.Itoa(c.timeout)
 	vars["ulimit_shell"] = ulimitShell(c.limitCoredump, c.limitCputime, c.limitData, c.limitFileSize, c.limitLockedMemory, c.limitOpenFiles, c.limitUserProcesses, c.limitPhysicalMemory, c.limitStackSize)
 	vars["user"] = c.user
+	vars["quiet"] = c.IsQuiet()
 
 	if fn, ok := formats[c.format]; ok {
 		if !fn(c.app, entries, formations, c.location, c.defaultPort, vars, c.Ui) {
-			return 1
+			return &command.ExitStatus{Code: 1}
 		}
 	}
 
-	return 0
+	return nil
 }
 
 func ulimitShell(limitCoredump string, limitCputime string, limitData string, limitFileSize string, limitLockedMemory string, limitOpenFiles string, limitUserProcesses string, limitPhysicalMemory string, limitStackSize string) string {

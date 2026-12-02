@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/andrew-d/go-termutil v0.0.0-20150726205930-009166a695a2
 	github.com/joho/godotenv v1.5.1
-	github.com/josegonzalez/cli-skeleton v0.26.0
+	github.com/josegonzalez/cli-skeleton v0.27.0
 	github.com/mitchellh/cli v1.1.5
 	github.com/posener/complete v1.2.3
 	github.com/spf13/pflag v1.1.0
@@ -36,4 +36,5 @@ require (
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
+	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

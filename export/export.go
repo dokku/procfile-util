@@ -48,7 +48,9 @@ func templateVars(app string, entry procfile.ProcfileEntry, processName string, 
 }
 
 func writeOutput(t *template.Template, outputPath string, mode os.FileMode, variables map[string]interface{}) error {
-	fmt.Println("writing:", outputPath)
+	if quiet, _ := variables["quiet"].(bool); !quiet {
+		fmt.Println("writing:", outputPath)
+	}
 	f, err := os.Create(outputPath)
 	if err != nil {
 		return fmt.Errorf("error creating file: %w", err)
